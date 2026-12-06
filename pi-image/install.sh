@@ -105,6 +105,9 @@ EOF
     cp -r webui/dist /opt/companion-satellite/webui/dist
     cp -r satellite/assets /opt/companion-satellite/assets
     echo "source-build-$SATELLITE_BRANCH" > /opt/companion-satellite/BUILD
+
+    # free space in the image: drop the build-time node_modules from the source clone
+    rm -R -f node_modules webui/node_modules satellite/node_modules .yarn/cache 2>/dev/null || true
 else
     # run the update script (downloads a published build)
     ./pi-image/update.sh "$BUILD_BRANCH" "$SATELLITE_BUILD"

@@ -31,7 +31,8 @@ variable "build_mode" {
 source "arm-image" "satellitepi" {
   iso_checksum              = "sha256:995fcc1c74bc91003f861cc381847328ac2f9718bf9b3bcf972dbb11862f1a2b"
   iso_url                   = "https://downloads.raspberrypi.com/raspios_lite_arm64/images/raspios_lite_arm64-2026-12-05/2026-12-05-raspios-trixie-arm64-lite.img.xz"
-  last_partition_extra_size = 2147483648
+  # source builds need room for node_modules (~500MB) plus build artifacts
+  target_image_size = 8589934592
   qemu_binary               = "qemu-aarch64-static"
 }
 
