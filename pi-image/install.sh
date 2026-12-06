@@ -108,6 +108,27 @@ EOF
 
     # free space in the image: drop the build-time node_modules from the source clone
     rm -R -f node_modules webui/node_modules satellite/node_modules .yarn/cache 2>/dev/null || true
+
+    # system setup, same as update.sh does for published builds
+    if [ -d "/etc/udev/rules.d/" ]; then
+        cp satellite/assets/linux/50-satellite.rules /etc/udev/rules.d/
+        udevadm control --reload-rules || true
+    fi
+    cp pi-image/satellite.service /etc/systemd/system
+    if [ -f /boot/satellite-config ]; then
+        if ! grep -q REST_PORT /boot/satellite-config; then
+            echo "
+# Port for the REST server (0 to disable)
+REST_PORT=9999" >> /boot/satellite-config
+        fi
+        chmod 666 /boot/satellite-config
+    fi
+    systemctl daemon-reload
+    ln -s -f /usr/local/src/companion-satellite/pi-image/satellite-license /usr/local/bin/satellite-license
+    ln -s -f /usr/local/src/companion-satellite/pi-image/satellite-help /usr/local/bin/satellite-help
+    ln -s -f /usr/local/src/companion-satellite/pi-image/satellite-update /usr/local/sbin/satellite-update
+    ln -s -f /usr/local/src/companion-satellite/pi-image/satellite-edit-config /usr/local/sbin/satellite-edit-config
+    ln -s -f /usr/local/src/companion-satellite/pi-image/motd /etc/motd
 else
     # run the update script (downloads a published build)
     ./pi-image/update.sh "$BUILD_BRANCH" "$SATELLITE_BUILD"
