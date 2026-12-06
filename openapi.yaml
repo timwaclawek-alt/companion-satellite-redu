@@ -260,6 +260,15 @@ components:
         wsAddress:
           type: string
           description: Address of the Companion server to connect to, for WS protocol
+        secondaryHost:
+          type: string
+          description: Optional address of a secondary Companion server (TCP), used automatically when the primary is unreachable
+        secondaryPort:
+          type: number
+          description: Port number of the secondary Companion server, for TCP protocol
+        secondaryWsAddress:
+          type: string
+          description: Optional secondary websocket address of a Companion server, used automatically when the primary is unreachable
 
         installationName:
           type: string
@@ -283,6 +292,9 @@ components:
         - host
         - port
         - wsAddress
+        - secondaryHost
+        - secondaryPort
+        - secondaryWsAddress
         - installationName
         - mdnsEnabled
         - detailedUsageEnabled
@@ -305,6 +317,15 @@ components:
         wsAddress:
           type: string
           description: Address of the Companion server to connect to, for WS protocol
+        secondaryHost:
+          type: string
+          description: Optional address of a secondary Companion server (TCP), used automatically when the primary is unreachable
+        secondaryPort:
+          type: number
+          description: Port number of the secondary Companion server, for TCP protocol
+        secondaryWsAddress:
+          type: string
+          description: Optional secondary websocket address of a Companion server, used automatically when the primary is unreachable
 
         installationName:
           type: string

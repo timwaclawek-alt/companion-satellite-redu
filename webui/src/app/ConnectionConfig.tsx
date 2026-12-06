@@ -128,6 +128,45 @@ function ConnectionConfigContent({ config }: { config: ApiConfigData }): JSX.Ele
 								)}
 							/>
 							<form.Field
+								name="secondaryHost"
+								children={(field) => (
+									<FormRow
+										label="Secondary Address"
+										htmlFor={field.name}
+										hidden={protocol !== 'tcp'}
+										hint="Optional second Companion server. If the primary is unreachable, Satellite automatically connects to this one."
+									>
+										<Input
+											type="text"
+											id={field.name}
+											name={field.name}
+											placeholder="Secondary Companion address (leave empty to disable)"
+											value={field.state.value}
+											onBlur={field.handleBlur}
+											onChange={(e) => field.handleChange(e.target.value)}
+										/>
+									</FormRow>
+								)}
+							/>
+							<form.Field
+								name="secondaryPort"
+								children={(field) => (
+									<FormRow label="Secondary Port" htmlFor={field.name} hidden={protocol !== 'tcp'}>
+										<Input
+											type="number"
+											id={field.name}
+											name={field.name}
+											placeholder="16622"
+											min={1}
+											max={65535}
+											value={field.state.value}
+											onBlur={field.handleBlur}
+											onChange={(e) => field.handleChange(Number(e.target.value))}
+										/>
+									</FormRow>
+								)}
+							/>
+							<form.Field
 								name="wsAddress"
 								children={(field) => (
 									<FormRow
@@ -140,6 +179,27 @@ function ConnectionConfigContent({ config }: { config: ApiConfigData }): JSX.Ele
 											type="text"
 											id={field.name}
 											name={field.name}
+											value={field.state.value}
+											onBlur={field.handleBlur}
+											onChange={(e) => field.handleChange(e.target.value)}
+										/>
+									</FormRow>
+								)}
+							/>
+							<form.Field
+								name="secondaryWsAddress"
+								children={(field) => (
+									<FormRow
+										label="Secondary Websocket URL"
+										htmlFor={field.name}
+										hidden={protocol !== 'ws'}
+										hint="Optional second Companion server. If the primary is unreachable, Satellite automatically connects to this one. Leave empty to disable."
+									>
+										<Input
+											type="text"
+											id={field.name}
+											name={field.name}
+											placeholder="ws://127.0.0.1:16623"
 											value={field.state.value}
 											onBlur={field.handleBlur}
 											onChange={(e) => field.handleChange(e.target.value)}

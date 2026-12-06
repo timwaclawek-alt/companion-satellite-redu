@@ -155,6 +155,36 @@ export class RestServer {
 					}
 				}
 
+				const secondaryHost = body.secondaryHost
+				if (secondaryHost !== undefined) {
+					if (typeof secondaryHost === 'string') {
+						partialConfig.secondaryHost = sanitizeHost(secondaryHost)
+					} else {
+						ctx.status = 400
+						ctx.body = 'Invalid secondaryHost'
+					}
+				}
+
+				const secondaryPort = Number(body.secondaryPort)
+				if (body.secondaryPort !== undefined) {
+					if (isNaN(secondaryPort) || secondaryPort <= 0 || secondaryPort > 65535) {
+						ctx.status = 400
+						ctx.body = 'Invalid secondaryPort'
+					} else {
+						partialConfig.secondaryPort = secondaryPort
+					}
+				}
+
+				const secondaryWsAddress = body.secondaryWsAddress
+				if (secondaryWsAddress !== undefined) {
+					if (typeof secondaryWsAddress === 'string') {
+						partialConfig.secondaryWsAddress = secondaryWsAddress
+					} else {
+						ctx.status = 400
+						ctx.body = 'Invalid secondaryWsAddress'
+					}
+				}
+
 				const installationName = body.installationName
 				if (installationName !== undefined) {
 					if (typeof installationName === 'string') {

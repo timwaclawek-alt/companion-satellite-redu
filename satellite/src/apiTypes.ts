@@ -44,6 +44,9 @@ export function compileConfig(appConfig: Conf<SatelliteConfig>): ApiConfigData {
 		host: appConfig.get('remoteIp'),
 		port: appConfig.get('remotePort'),
 		wsAddress: appConfig.get('remoteWsAddress'),
+		secondaryHost: appConfig.get('remoteIpSecondary'),
+		secondaryPort: appConfig.get('remotePortSecondary'),
+		secondaryWsAddress: appConfig.get('remoteWsAddressSecondary'),
 
 		installationName: appConfig.get('installationName'),
 
@@ -61,6 +64,10 @@ export function updateConfig(appConfig: SatelliteConfigInstance, newConfig: ApiC
 	if (newConfig.host !== undefined) appConfig.set('remoteIp', newConfig.host)
 	if (newConfig.port !== undefined) appConfig.set('remotePort', newConfig.port)
 	if (newConfig.wsAddress !== undefined) appConfig.set('remoteWsAddress', newConfig.wsAddress)
+	if (newConfig.secondaryHost !== undefined) appConfig.set('remoteIpSecondary', newConfig.secondaryHost)
+	if (newConfig.secondaryPort !== undefined) appConfig.set('remotePortSecondary', newConfig.secondaryPort)
+	if (newConfig.secondaryWsAddress !== undefined)
+		appConfig.set('remoteWsAddressSecondary', newConfig.secondaryWsAddress)
 
 	if (newConfig.httpEnabled !== undefined) appConfig.set('restEnabled', newConfig.httpEnabled)
 	if (newConfig.httpPort !== undefined) appConfig.set('restPort', newConfig.httpPort)

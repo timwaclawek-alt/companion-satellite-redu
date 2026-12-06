@@ -125,6 +125,8 @@ export class CompanionSatelliteClient extends EventEmitter<CompanionSatelliteCli
 	private _connectionActive = false // True when connected/connecting/reconnecting
 	private _retryConnectTimeout: NodeJS.Timeout | undefined = undefined
 	private _connectionDetails: SomeConnectionDetails = { mode: 'tcp', host: '', port: DEFAULT_TCP_PORT }
+	private _connectionDetailsList: SomeConnectionDetails[] = [this._connectionDetails]
+	private _activeConnectionIndex = 0
 
 	private _registeredDevices = new Set<string>()
 	private _pendingDevices = new Map<string, number>() // Time submitted
@@ -268,6 +270,14 @@ export class CompanionSatelliteClient extends EventEmitter<CompanionSatelliteCli
 					this._retryConnectTimeout = setTimeout(
 						() => {
 							this._retryConnectTimeout = undefined
+							// Failover: alternate between the configured Companion servers on each retry,
+							// always preferring the primary (index 0) first
+							if (this._connectionDetailsList.length > 1) {
+								const nextIndex = this._activeConnectionIndex === 0 ? 1 : 0
+								this._activeConnectionIndex = nextIndex
+								this._connectionDetails = { ...this._connectionDetailsList[nextIndex] }
+								this.emit('log', `Failing over to ${formatConnectionUrl(this._connectionDetails)}`)
+							}
 							this.emit('log', 'Trying reconnect')
 							this.initSocket()
 						},
@@ -339,7 +349,7 @@ export class CompanionSatelliteClient extends EventEmitter<CompanionSatelliteCli
 		}
 	}
 
-	public async connect(details: SomeConnectionDetails): Promise<void> {
+	public async connect(details: SomeConnectionDetails | SomeConnectionDetails[]): Promise<void> {
 		if (this._connected || this._connectionActive) {
 			this.disconnect()
 		}
@@ -349,7 +359,14 @@ export class CompanionSatelliteClient extends EventEmitter<CompanionSatelliteCli
 			this.emit('connecting')
 		})
 
-		this._connectionDetails = { ...details }
+		this._connectionDetailsList = (Array.isArray(details) ? [...details] : [details]).filter(
+			(d) => d.mode === 'ws' || !!d.host,
+		)
+		if (this._connectionDetailsList.length === 0) {
+			this._connectionDetailsList = [{ mode: 'tcp', host: '', port: DEFAULT_TCP_PORT }]
+		}
+		this._activeConnectionIndex = 0
+		this._connectionDetails = { ...this._connectionDetailsList[0] }
 
 		this.initSocket()
 	}
