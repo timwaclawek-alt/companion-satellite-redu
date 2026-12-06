@@ -1,6 +1,7 @@
 /* eslint-disable n/no-extraneous-import */
 /* eslint-disable n/no-process-exit */
 import { fileURLToPath } from 'node:url'
+import os from 'node:os'
 import path from 'node:path'
 import { fs, usePowerShell, argv, $ } from 'zx'
 import electronBuilder from 'electron-builder'
@@ -77,7 +78,54 @@ if (platformInfo.platform === 'linux') {
 // perform the electron build
 await fs.remove('./electron-output')
 
+// The glass icon (`icon-macos-glass.icon`) requires Xcode's actool to compose.
+// When only the CommandLineTools are installed, fall back to a plain .icns
+// generated from icon.png via sips/iconutil.
+async function hasActool(): Promise<boolean> {
+	try {
+		const res = await $`xcrun actool --version`.nothrow().quiet()
+		return res.exitCode === 0
+	} catch {
+		return false
+	}
+}
+
+async function buildFallbackIcon(): Promise<string> {
+	const src = path.join(path.dirname(fileURLToPath(import.meta.url)), '../satellite/assets/icon.png')
+	const iconset = path.join(os.tmpdir(), `satellite-icon-${Date.now()}.iconset`)
+	await fs.mkdir(iconset, { recursive: true })
+	const sizes: Array<[number, string]> = [
+		[16, 'icon_16x16.png'],
+		[32, 'icon_16x16@2x.png'],
+		[32, 'icon_32x32.png'],
+		[64, 'icon_32x32@2x.png'],
+		[128, 'icon_128x128.png'],
+		[256, 'icon_128x128@2x.png'],
+		[256, 'icon_256x256.png'],
+		[512, 'icon_256x256@2x.png'],
+		[512, 'icon_512x512.png'],
+		[1024, 'icon_512x512@2x.png'],
+	]
+	for (const [size, name] of sizes) {
+		await $`sips -z ${size} ${size} ${src} --out ${path.join(iconset, name)}`.nothrow().quiet()
+	}
+	const icns = path.join(os.tmpdir(), `satellite-icon-${Date.now()}.icns`)
+	await $`iconutil -c icns ${iconset} -o ${icns}`
+	return icns
+}
+
+let macIcon = 'icon-macos-glass.icon'
+if (platformInfo.platform === 'mac' && !(await hasActool())) {
+	console.log('Xcode/actool not available, using fallback .icns generated from icon.png')
+	macIcon = await buildFallbackIcon()
+}
+
 const options: electronBuilder.Configuration = {
+	afterSign: async (context) => {
+		if (platformInfo.platform === 'mac' && !process.env.CSC_LINK) {
+			await resignAdhoc(context.appOutDir)
+		}
+	},
 	publish: [
 		{
 			provider: 'generic',
@@ -103,7 +151,7 @@ const options: electronBuilder.Configuration = {
 		gatekeeperAssess: false,
 		entitlements: 'satellite/entitlements.mac.plist',
 		entitlementsInherit: 'satellite/entitlements.mac.plist',
-		icon: 'icon-macos-glass.icon',
+		icon: macIcon,
 		identity: process.env.CSC_LINK ? undefined : null, // Disable signing when CSC_LINK is not set
 	},
 	dmg: {
@@ -237,18 +285,13 @@ try {
 // Unsigned (ad-hoc) macOS builds are not launchable as produced by electron-builder:
 // the fuse-patched Electron binaries invalidate the ad-hoc signature, so the kernel
 // kills the app on launch (SIGKILL, "Code Signature Invalid"). Re-sign the bundle
-// ad-hoc after packaging. Note: intentionally WITHOUT `--options runtime` — with an
-// ad-hoc signature that flag makes dyld reject the embedded Electron framework
-// ("different Team IDs") on recent macOS versions.
-if (platformInfo.platform === 'mac' && !process.env.CSC_LINK) {
-	const macOutDir = path.join(
-		path.dirname(fileURLToPath(import.meta.url)),
-		'../electron-output',
-		`mac-${platformInfo.arch === electronBuilder.Arch.arm64 ? 'arm64' : 'x64'}`,
-	)
-	const appFile = (await fs.readdir(macOutDir)).find((f) => f.endsWith('.app'))
-	if (!appFile) throw new Error(`No .app found in ${macOutDir}`)
-	const appPath = path.join(macOutDir, appFile)
+// ad-hoc in the afterSign hook (before the DMG is created). Note: intentionally
+// WITHOUT `--options runtime` — with an ad-hoc signature that flag makes dyld reject
+// the embedded Electron framework ("different Team IDs") on recent macOS versions.
+async function resignAdhoc(appOutDir: string): Promise<void> {
+	const appFile = (await fs.readdir(appOutDir)).find((f) => f.endsWith('.app'))
+	if (!appFile) throw new Error(`No .app found in ${appOutDir}`)
+	const appPath = path.join(appOutDir, appFile)
 	console.log(`Re-signing ad-hoc: ${appPath}`)
 	await $`xattr -rc ${appPath}` // strip FinderInfo/quarantine xattrs (e.g. from OneDrive sync) that break strict verification
 	await $`codesign --force --deep --sign - ${appPath}`
