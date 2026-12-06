@@ -56,6 +56,18 @@ Promise.resolve()
 						case 'COMPANION_IP':
 							appConfig.set('remoteIp', value)
 							break
+						case 'COMPANION_IP_SECONDARY':
+							appConfig.set('remoteIpSecondary', value)
+							break
+						case 'COMPANION_PORT_SECONDARY': {
+							const port = Number(value)
+							if (isNaN(port)) {
+								console.log('COMPANION_PORT_SECONDARY is not a number!')
+								break
+							}
+							appConfig.set('remotePortSecondary', port)
+							break
+						}
 						case 'COMPANION_PORT': {
 							const port = Number(value)
 							if (isNaN(port)) {
