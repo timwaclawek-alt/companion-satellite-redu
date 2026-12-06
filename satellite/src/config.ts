@@ -62,8 +62,9 @@ export const satelliteConfigSchema: Schema<SatelliteConfig> = {
 	},
 	remoteIpSecondary: {
 		type: 'string',
-		description: 'Optional secondary Companion installation address. When set, it is used automatically if the primary is unreachable',
-		default: '',
+		description:
+			'Optional secondary Companion installation address. When set, it is used automatically if the primary is unreachable',
+		default: ``,
 	},
 	remotePortSecondary: {
 		type: 'integer',
