@@ -17,6 +17,17 @@ variable "build" {
   default = "beta"
 }
 
+variable "satellite_repo" {
+  type    = string
+  default = "https://github.com/bitfocus/companion-satellite.git"
+}
+
+# "download" = install a published build (upstream), "source" = compile from the cloned source (forks)
+variable "build_mode" {
+  type    = string
+  default = "download"
+}
+
 source "arm-image" "satellitepi" {
   iso_checksum              = "sha256:995fcc1c74bc91003f861cc381847328ac2f9718bf9b3bcf972dbb11862f1a2b"
   iso_url                   = "https://downloads.raspberrypi.com/raspios_lite_arm64/images/raspios_lite_arm64-2026-12-05/2026-12-05-raspios-trixie-arm64-lite.img.xz"
@@ -53,7 +64,8 @@ build {
       
 			# run the script
       "export SATELLITE_BRANCH=${var.branch}",
-      "export SATELLITE_BUILD=${var.build}",
+      "export SATELLITE_REPO=${var.satellite_repo}",
+      "if [ \"${var.build_mode}\" == \"source\" ]; then export SATELLITE_BUILD=source; else export SATELLITE_BUILD=${var.build}; fi",
       "chmod +x /tmp/install.sh",
       "/tmp/install.sh"
     ]

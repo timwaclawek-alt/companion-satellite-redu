@@ -759,7 +759,12 @@ jobs:
 
           cd pi-image
           sudo packer init satellitepi.pkr.hcl
-          sudo packer build --var branch=${BUILD_BRANCH} --var "build=$BUILD_VERSION" satellitepi.pkr.hcl
+          # Forks have no published builds on the bitfocus API, so build the satellite from source there
+          if [ "${{ github.repository_owner }}" != "bitfocus" ]; then
+            sudo packer build --var branch=${BUILD_BRANCH} --var "build=$BUILD_VERSION" --var "satellite_repo=https://github.com/${{ github.repository }}.git" --var build_mode=source satellitepi.pkr.hcl
+          else
+            sudo packer build --var branch=${BUILD_BRANCH} --var "build=$BUILD_VERSION" satellitepi.pkr.hcl
+          fi
         env:
           PACKER_GITHUB_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PACKER_CACHE_DIR: /tmp/packer_cache

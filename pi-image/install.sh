@@ -27,6 +27,10 @@ fi
 SATELLITE_BUILD="${SATELLITE_BUILD:-stable}"
 # Development only: Allow building using a testing branch of this updater
 SATELLITE_BRANCH="${SATELLITE_BRANCH:-main}"
+# Repository to clone the source from (defaults to upstream)
+SATELLITE_REPO="${SATELLITE_REPO:-https://github.com/bitfocus/companion-satellite.git}"
+# Set SATELLITE_BUILD=source to compile the satellite from the cloned source
+# instead of downloading a published build (required for fork branches)
 
 # install some dependencies
 export DEBIAN_FRONTEND=noninteractive
@@ -56,14 +60,50 @@ fi
 
 # clone the repository
 rm -R /usr/local/src/companion-satellite &>/dev/null || true
-git clone https://github.com/bitfocus/companion-satellite.git -b $SATELLITE_BRANCH /usr/local/src/companion-satellite
+git clone "$SATELLITE_REPO" -b $SATELLITE_BRANCH /usr/local/src/companion-satellite
 cd /usr/local/src/companion-satellite
 
 # configure git for future updates
 git config --global pull.rebase false
 
-# run the update script
-./pi-image/update.sh "$BUILD_BRANCH" "$SATELLITE_BUILD"
+if [ "$SATELLITE_BUILD" == "source" ]; then
+    # Build the satellite from source (for forks/branches without a published build)
+    echo "Building Companion Satellite from source ($SATELLITE_REPO branch $SATELLITE_BRANCH)"
+    yarn install
+    yarn build:ts
+    yarn workspace webui build
+
+    # fetch the node runtimes and builtin surface modules, like the electron build does
+    cat > /tmp/fetch-runtime-deps.mts <<'EOF'
+		import { cp, mkdir } from 'fs/promises'
+		import { fetchBuiltinSurfaceModules } from '/usr/local/src/companion-satellite/tools/fetch_builtin_modules.mts'
+		import { fetchNodejs, platformInfoFromStrings } from '/usr/local/src/companion-satellite/tools/fetch_nodejs.mts'
+
+		const modulesDir = await fetchBuiltinSurfaceModules()
+		await mkdir('/opt/companion-satellite/modules', { recursive: true })
+		await cp(modulesDir, '/opt/companion-satellite/modules', { recursive: true })
+
+		const runtimes = await fetchNodejs(platformInfoFromStrings('linux', 'arm64'))
+		for (const [name, runtimeDir] of runtimes.entries()) {
+			await mkdir(`/opt/companion-satellite/node-runtimes/${name}`, { recursive: true })
+			await cp(runtimeDir, `/opt/companion-satellite/node-runtimes/${name}`, { recursive: true })
+		}
+		console.log('fetched modules and node runtimes:', [...runtimes.keys()])
+EOF
+    npx tsx /tmp/fetch-runtime-deps.mts
+
+    # assemble the runtime layout expected by satellite.service
+    rm -R -f /opt/companion-satellite/satellite /opt/companion-satellite/webui
+    mkdir -p /opt/companion-satellite/webui
+    cp -r satellite /opt/companion-satellite/satellite
+    cp -r node_modules /opt/companion-satellite/node_modules
+    cp -r webui/dist /opt/companion-satellite/webui/dist
+    cp -r satellite/assets /opt/companion-satellite/assets
+    echo "source-build-$SATELLITE_BRANCH" > /opt/companion-satellite/BUILD
+else
+    # run the update script (downloads a published build)
+    ./pi-image/update.sh "$BUILD_BRANCH" "$SATELLITE_BUILD"
+fi
 
 # enable start on boot
 systemctl enable satellite
