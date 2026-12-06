@@ -1,6 +1,8 @@
 /* eslint-disable n/no-extraneous-import */
 /* eslint-disable n/no-process-exit */
-import { fs, usePowerShell, argv } from 'zx'
+import { fileURLToPath } from 'node:url'
+import path from 'node:path'
+import { fs, usePowerShell, argv, $ } from 'zx'
 import electronBuilder from 'electron-builder'
 import { fetchBuiltinSurfaceModules } from './fetch_builtin_modules.mts'
 import { fetchNodejs, platformInfoFromStrings } from './fetch_nodejs.mts'
@@ -226,4 +228,25 @@ try {
 } finally {
 	// undo the changes made
 	await fs.writeFile(satellitePkgJsonPath, satellitePkgJsonStr)
+}
+
+// Unsigned (ad-hoc) macOS builds are not launchable as produced by electron-builder:
+// the fuse-patched Electron binaries invalidate the ad-hoc signature, so the kernel
+// kills the app on launch (SIGKILL, "Code Signature Invalid"). Re-sign the bundle
+// ad-hoc after packaging. Note: intentionally WITHOUT `--options runtime` — with an
+// ad-hoc signature that flag makes dyld reject the embedded Electron framework
+// ("different Team IDs") on recent macOS versions.
+if (platformInfo.platform === 'mac' && !process.env.CSC_LINK) {
+	const macOutDir = path.join(
+		path.dirname(fileURLToPath(import.meta.url)),
+		'../electron-output',
+		`mac-${platformInfo.arch === electronBuilder.Arch.arm64 ? 'arm64' : 'x64'}`,
+	)
+	const appFile = (await fs.readdir(macOutDir)).find((f) => f.endsWith('.app'))
+	if (!appFile) throw new Error(`No .app found in ${macOutDir}`)
+	const appPath = path.join(macOutDir, appFile)
+	console.log(`Re-signing ad-hoc: ${appPath}`)
+	await $`xattr -rc ${appPath}` // strip FinderInfo/quarantine xattrs (e.g. from OneDrive sync) that break strict verification
+	await $`codesign --force --deep --sign - ${appPath}`
+	await $`codesign -vv --deep --strict ${appPath}`
 }
