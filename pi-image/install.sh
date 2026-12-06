@@ -70,6 +70,9 @@ if [ "$SATELLITE_BUILD" == "source" ]; then
     # Build the satellite from source (for forks/branches without a published build)
     echo "Building Companion Satellite from source ($SATELLITE_REPO branch $SATELLITE_BRANCH)"
     export COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+    fnm use --install-if-missing
+    fnm default $(fnm current)
+    eval "`fnm env --shell bash`"
     corepack enable
     yarn install
     yarn build:ts
