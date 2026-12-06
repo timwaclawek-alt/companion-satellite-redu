@@ -69,6 +69,8 @@ git config --global pull.rebase false
 if [ "$SATELLITE_BUILD" == "source" ]; then
     # Build the satellite from source (for forks/branches without a published build)
     echo "Building Companion Satellite from source ($SATELLITE_REPO branch $SATELLITE_BRANCH)"
+    export COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+    corepack enable
     yarn install
     yarn build:ts
     yarn workspace webui build
