@@ -782,6 +782,14 @@ jobs:
 
           sudo xz image
 
+      - name: Upload pi image as artifact
+        if: ${{ github.repository_owner != 'bitfocus' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.filenames.outputs.targetname }}
+          path: pi-image/output-satellitepi/image.xz
+          retention-days: 14
+
       - name: Upload build (beta)
         uses: bitfocus/actions/upload-and-notify-for-branch@main
         if: ${{ github.repository_owner == 'bitfocus' && github.ref == 'refs/heads/main' }}
